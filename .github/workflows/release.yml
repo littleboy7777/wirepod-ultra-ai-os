@@ -1,0 +1,46 @@
+name: Build & Release Wire-Pod Ultimate v2
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install deps
+        run: sudo apt-get update && sudo apt-get install -y xz-utils wget zip
+
+      - name: Download Pi OS Lite ARM64
+        run: |
+          wget -O base.img.xz https://downloads.raspberrypi.com/raspios_lite_arm64_latest
+          unxz base.img.xz
+          mv base.img raspios.img
+
+      - name: Build Wire-Pod Ultimate v2
+        run: |
+          chmod +x build-wirepod-os-ultimate-v2.sh
+          ./build-wirepod-os-ultimate-v2.sh
+
+      - name: Package and checksum
+        run: |
+          mkdir -p release
+          cp ~/wirepod_os_build_v2/wirepod-ultra-ai-ultimate-v2-ko.img release/
+          cd release
+          sha256sum wirepod-ultra-ai-ultimate-v2-ko.img > wirepod-ultra-ai-ultimate-v2-ko.img.sha256
+          zip -s 2000m wirepod-ultra-ai-ultimate-v2-ko.zip wirepod-ultra-ai-ultimate-v2-ko.img
+
+      - name: Upload to GitHub Release
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            release/*.zip*
+            release/*.sha256
+          tag_name: v2.${{ github.run_number }}
+          name: "Wire-Pod Ultimate v2 Build ${{ github.run_number }}"
+          body: |
+            Wire-Pod Ultimate v2 자동 빌드 릴리스
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
